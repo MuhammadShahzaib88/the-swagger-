@@ -4,55 +4,35 @@
   "requiresCompatibilities": ["FARGATE"],
   "cpu": "512",
   "memory": "1024",
-  "executionRoleArn": "arn:aws:iam::550670296225:role/ecsTaskExecutionRole",
-  "taskRoleArn": "arn:aws:iam::550670296225:role/ecsTaskRole",
+  "executionRoleArn": "arn:aws:iam::959479862113:role/ecsTaskExecutionRole",
   "containerDefinitions": [
     {
       "name": "the-swagger-api",
-      "image": "550670296225.dkr.ecr.ap-southeast-2.amazonaws.com/the-swagger-api:latest",
+      "image": "959479862113.dkr.ecr.ap-southeast-2.amazonaws.com/the-swagger-api:latest",
       "essential": true,
-      "portMappings": [
-        {
-          "containerPort": 4200,
-          "protocol": "tcp"
-        }
-      ],
+      "portMappings": [{ "containerPort": 4200, "protocol": "tcp" }],
       "environment": [
         { "name": "NODE_ENV", "value": "production" },
         { "name": "PORT", "value": "4200" },
         { "name": "JWT_EXPIRES_IN", "value": "7d" }
       ],
       "secrets": [
-        {
-          "name": "DATABASE_URL",
-          "valueFrom": "arn:aws:secretsmanager:ap-southeast-2:550670296225:secret:the-swagger/pg-database-url-uI9PQM"
-        },
-        {
-          "name": "JWT_SECRET",
-          "valueFrom": "arn:aws:secretsmanager:ap-southeast-2:550670296225:secret:the-swagger/jwt-secret-kPOHPQ"
-        },
-        {
-          "name": "COOKIE_SECRET",
-          "valueFrom": "arn:aws:secretsmanager:ap-southeast-2:550670296225:secret:the-swagger/cookie-secret-O8ITRH"
-        },
-        {
-          "name": "CORS_ORIGIN",
-          "valueFrom": "arn:aws:secretsmanager:ap-southeast-2:550670296225:secret:the-swagger/cors-origin-Qt4z4K"
-        }
+        { "name": "DATABASE_URL", "valueFrom": "arn:aws:secretsmanager:ap-southeast-2:959479862113:secret:the-swagger/pg-database-url-fKbNgv" },
+        { "name": "JWT_SECRET", "valueFrom": "arn:aws:secretsmanager:ap-southeast-2:959479862113:secret:the-swagger/jwt-secret-JaLSFW" },
+        { "name": "COOKIE_SECRET", "valueFrom": "arn:aws:secretsmanager:ap-southeast-2:959479862113:secret:the-swagger/cookie-secret-0qDeaW" },
+        { "name": "CORS_ORIGIN", "valueFrom": "arn:aws:secretsmanager:ap-southeast-2:959479862113:secret:the-swagger/cors-origin-uLmtB8" }
       ],
       "logConfiguration": {
         "logDriver": "awslogs",
         "options": {
           "awslogs-group": "/ecs/the-swagger-api",
           "awslogs-region": "ap-southeast-2",
-          "awslogs-stream-prefix": "ecs"
+          "awslogs-stream-prefix": "ecs",
+          "awslogs-create-group": "true"
         }
       },
       "healthCheck": {
-        "command": [
-          "CMD-SHELL",
-          "wget -qO- http://localhost:4200/api/v1/health || exit 1"
-        ],
+        "command": ["CMD-SHELL", "wget -qO- http://localhost:4200/api/v1/health || exit 1"],
         "interval": 30,
         "timeout": 5,
         "retries": 3,
