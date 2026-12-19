@@ -447,3 +447,148 @@ The app as in the final live version :)
 <img width="1860" height="736" alt="image" src="https://github.com/user-attachments/assets/d8f63d34-faaf-4386-b0a7-6f41a112cd51" />
 
 <img width="1883" height="807" alt="image" src="https://github.com/user-attachments/assets/5d11c722-79e4-453b-92ba-a0100377f72e" />
+
+
+
+shahzaib deploy
+
+
+# The Swagger – AWS ECS Deployment
+
+Design & construction project management app (NestJS API + Next.js web + PostgreSQL), deployed on **AWS ECS Fargate** behind an **Application Load Balancer**.
+
+## Live URLs
+
+| What | URL |
+|---|---|
+| Web app | http://swagger-alb-807947001.ap-southeast-2.elb.amazonaws.com |
+| API docs (Swagger) | http://swagger-alb-807947001.ap-southeast-2.elb.amazonaws.com/api/docs |
+| API health check | http://swagger-alb-807947001.ap-southeast-2.elb.amazonaws.com/api/v1/health |
+
+Test accounts (seed data, for demo only): `admin@devopsmolvi.com`, `manager@devopsmolvi.com`, `client@devopsmolvi.com`, `contractor@devopsmolvi.com`.
+
+## Architecture
+
+```mermaid
+flowchart LR
+    U[User / Browser] --> ALB[Application Load Balancer<br/>swagger-alb :80]
+    ALB -- "/api/*" --> API[ECS Service<br/>the-swagger-api-service<br/>port 4200]
+    ALB -- "everything else" --> WEB[ECS Service<br/>the-swagger-web-service<br/>port 4000]
+    API --> RDS[(RDS PostgreSQL<br/>the-swagger-db)]
+    SM[AWS Secrets Manager] -. injects secrets .-> API
+    GH[GitHub Actions] -- build and push --> ECR[Amazon ECR]
+    ECR -- image --> API
+    ECR -- image --> WEB
+```
+
+- **ELB** has two target groups: `swagger-web-tg` (4000, frontend) and `swagger-api-tg` (4200, backend). A listener rule sends `/api/*` to the API; all other paths go to the web app.
+- **ECS** runs two Fargate services (each with its own task definition).
+- **RDS** is private (not publicly accessible). Only the ECS security group can reach port 5432.
+- **Secrets Manager** stores database URL, JWT secret, cookie secret and CORS origin. They are injected into the API container at start.
+
+## AWS resources (region `ap-southeast-2`)
+
+| Resource | Name |
+|---|---|
+| ECR repositories | `the-swagger-api`, `the-swagger-web` |
+| RDS PostgreSQL 17 | `the-swagger-db` (db `the_swagger_dev`, `db.t4g.micro`) |
+| Secrets Manager | `the-swagger/pg-database-url`, `the-swagger/jwt-secret`, `the-swagger/cookie-secret`, `the-swagger/cors-origin` |
+| Security groups | `swagger-alb-sg`, `swagger-ecs-sg`, `swagger-rds-sg` |
+| Load balancer | `swagger-alb` (HTTP :80) |
+| Target groups | `swagger-api-tg` (:4200, health `/api/v1/health`), `swagger-web-tg` (:4000, health `/`, success codes `200-399`) |
+| ECS cluster | `the-swagger-cluster` |
+| ECS services | `the-swagger-api-service`, `the-swagger-web-service` |
+| Task definitions | `the-swagger-api`, `the-swagger-web` (`task-definition-*.json`) |
+| IAM | `ecsTaskExecutionRole` (secrets, logs, ECR), `github-deploy` user for CI |
+
+Security group rules:
+
+- `swagger-alb-sg`: inbound 80 from anywhere.
+- `swagger-ecs-sg`: inbound 4000 and 4200 from `swagger-alb-sg`.
+- `swagger-rds-sg`: inbound 5432 from `swagger-ecs-sg`.
+
+## CI/CD
+
+Two GitHub Actions workflows run on every push to `main`:
+
+- `.github/workflows/deploy-api.yml` – builds the API image, pushes it to ECR, registers the task definition and updates `the-swagger-api-service`.
+- `.github/workflows/deploy-web.yml` – same for the web app and `the-swagger-web-service`.
+
+Required GitHub secrets (Settings → Secrets and variables → Actions):
+
+- `AWS_ACCESS_KEY_ID`
+- `AWS_SECRET_ACCESS_KEY`
+
+The names must match exactly. Never commit keys to the repo.
+
+## Changes made in the code
+
+- Added `GET /api/v1/health` (`apps/api/src/health.controller.ts`) for ALB and ECS health checks.
+- Aligned region and account in the workflows and both task definitions.
+- Task definitions use Secrets Manager (`secrets`) instead of plain environment values for sensitive data.
+
+## Problems faced and fixes
+
+| Problem | Cause | Fix |
+|---|---|---|
+| Workflow failed: "Credentials could not be loaded" | GitHub secrets were named `ACCESSKEY` / `SECRETACCESSKEY` | Renamed to `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` |
+| API task stopped: AccessDenied on `GetSecretValue` | `ecsTaskExecutionRole` had no Secrets Manager permission | Added inline policy for `the-swagger/*` secrets |
+| Web task stopped: AccessDenied on `logs:CreateLogGroup` | Role could not create the log group | Created `/ecs/the-swagger-web` log group manually and added logs permission |
+| Web showed `503` and target group had 0 targets | Web service was not attached to the load balancer | Recreated `the-swagger-web-service` with `swagger-alb` and `swagger-web-tg` |
+| Web target unhealthy: health check returned `307` | Next.js `/` redirects to `/login` | Set target group success codes to `200-399` |
+
+## Redeploy
+
+```bash
+git add .
+git commit -m "your change"
+git push origin main
+```
+
+GitHub Actions builds the images and rolls out new ECS tasks automatically. Check progress in the repo's **Actions** tab and in ECS → `the-swagger-cluster` → Services.
+
+## Cost and cleanup
+
+ALB, Fargate tasks and RDS are billed while running. To stop charges after a demo:
+
+1. Set **Desired tasks = 0** on both ECS services.
+2. Delete `swagger-alb`.
+3. Stop or delete `the-swagger-db`.
+
+## Next steps
+
+- Custom domain and HTTPS (ACM certificate, HTTPS listener on 443).
+- CloudWatch alarms and dashboards.
+- Service auto scaling.
+- Infrastructure as code (Terraform).
+- Change seed passwords before any real use.
+
+
+
+
+
+Short workflow
+
+AWS (region ap-southeast-2)
+
+ECR: the-swagger-api, the-swagger-web
+RDS PostgreSQL 17 (the-swagger-db, db the_swagger_dev, public access No)
+Security groups: swagger-alb-sg (80), swagger-ecs-sg (4000, 4200 from alb-sg), swagger-rds-sg (5432 from ecs-sg)
+ecsTaskExecutionRole mein Secrets Manager aur Logs ki permission pehle hi lagayein
+Log groups: /ecs/the-swagger-api, /ecs/the-swagger-web
+Secrets: the-swagger/pg-database-url, jwt-secret, cookie-secret, cors-origin
+Target groups: swagger-api-tg (4200, /api/v1/health), swagger-web-tg (4000, /, success codes 200-399)
+ALB swagger-alb: default swagger-web-tg, rule /api/* to swagger-api-tg
+ECS cluster the-swagger-cluster
+Dono task definitions register karein
+Dono services banayein, banate waqt ALB aur target group zaroor jodein
+
+GitHub
+12. IAM user github-deploy aur access key
+13. Secrets: AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY (naam bilkul yehi)
+14. git push origin main, phir Actions mein dono workflows hare hone dein
+
+Test
+15. http://ALB-DNS par login, /api/docs, /api/v1/health
+
+Agar kahin atak jao to bhejein: step number, ECS service ke Events ki upar ki 3 lines, aur target group ka status.
