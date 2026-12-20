@@ -572,23 +572,36 @@ Short workflow
 AWS (region ap-southeast-2)
 
 ECR: the-swagger-api, the-swagger-web
+
 RDS PostgreSQL 17 (the-swagger-db, db the_swagger_dev, public access No)
+
 Security groups: swagger-alb-sg (80), swagger-ecs-sg (4000, 4200 from alb-sg), swagger-rds-sg (5432 from ecs-sg)
+
 ecsTaskExecutionRole mein Secrets Manager aur Logs ki permission pehle hi lagayein
+
 Log groups: /ecs/the-swagger-api, /ecs/the-swagger-web
+
 Secrets: the-swagger/pg-database-url, jwt-secret, cookie-secret, cors-origin
+
 Target groups: swagger-api-tg (4200, /api/v1/health), swagger-web-tg (4000, /, success codes 200-399)
+
 ALB swagger-alb: default swagger-web-tg, rule /api/* to swagger-api-tg
+
 ECS cluster the-swagger-cluster
+
 Dono task definitions register karein
+
 Dono services banayein, banate waqt ALB aur target group zaroor jodein
 
 GitHub
+
 12. IAM user github-deploy aur access key
+
 13. Secrets: AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY (naam bilkul yehi)
-14. git push origin main, phir Actions mein dono workflows hare hone dein
+    
+15. git push origin main, phir Actions mein dono workflows hare hone dein
 
 Test
+
 15. http://ALB-DNS par login, /api/docs, /api/v1/health
 
-Agar kahin atak jao to bhejein: step number, ECS service ke Events ki upar ki 3 lines, aur target group ka status.
