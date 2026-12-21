@@ -44,7 +44,7 @@ export default function DashboardPage() {
       {/* Header */}
       <div>
         <h1 className="text-2xl font-bold text-slate-800">
-          Good morning, {user?.firstName} 👋
+          Good morning Shahzaib, {user?.firstName} 👋
         </h1>
         <p className="text-slate-500 mt-1 text-sm">
           Here&apos;s what&apos;s happening across your projects today.
